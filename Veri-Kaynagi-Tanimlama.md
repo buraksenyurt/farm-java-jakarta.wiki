@@ -14,7 +14,7 @@
 persistence.xml  ──jta-data-source──▶  JNDI adı  ──▶  bağlantı havuzu  ──▶  veritabanı
 ```
 
-Uygulama kodu hiçbir zaman bir bağlantı dizesi görmez; yalnızca bir **JNDI adı** bilir. Havuzu kimin, nasıl tanımladığı ayrı bir meseledir ve bu depoda iki farklı yöntemle yapılmıştır.
+Uygulama kodu hiçbir zaman bir bağlantı dizesi görmez; yalnızca bir **JNDI *(Java Naming and Directory Interface)*** adını bilir. Havuzu kimin, nasıl tanımladığı ayrı bir meseledir ve bu depoda iki farklı yöntemle yapılmıştır.
 
 ## 1. Adım: persistence.xml
 
@@ -27,18 +27,18 @@ Uygulama kodu hiçbir zaman bir bağlantı dizesi görmez; yalnızca bir **JNDI 
 </persistence-unit>
 ```
 
-| Öğe | Anlamı |
+| **Öğe** | **Anlamı** |
 | --- | --- |
 | `name` | `@PersistenceContext(unitName = ...)` ile eşleşmesi gereken ad |
 | `transaction-type="JTA"` | Transaction'ları container yönetir *(alternatifi `RESOURCE_LOCAL`)* |
 | `jta-data-source` | Aranacak JNDI adı |
 | `schema-generation` | Bkz. [Schema Generation ve Migration](Schema-Generation-ve-Migration) |
 
-Dosya `src/main/resources/META-INF/` altında bulunmalıdır; WAR içinde `WEB-INF/classes/META-INF/` konumuna düşer.
+`persistence.xml` dosyası `src/main/resources/META-INF/` altında bulunmalıdır. Build sonrası oluşan WAR içinde `WEB-INF/classes/META-INF/` konumuna düşer.
 
 ## 2. Adım — Yöntem A: glassfish-resources.xml
 
-Havuzu sunucuya XML ile tanımlama. `event-ticketing-service` bunu kullanır:
+Havuzu sunucuya XML ile tanımlama. `event-ticketing-service` projesinde bu yaklaşım kullanır:
 
 ```xml
 <resources>
@@ -59,9 +59,9 @@ Havuzu sunucuya XML ile tanımlama. `event-ticketing-service` bunu kullanır:
 
 İki parça vardır: **havuz** *(nereye, hangi kimlikle bağlanılacak)* ve **kaynak** *(havuza hangi JNDI adıyla erişileceği)*. Dosya `src/main/webapp/WEB-INF/` altındadır ve GlassFish soyundan gelen sunuculara *(Payara dahil)* özgüdür.
 
-## 2. Adım — Yöntem B: @DataSourceDefinition
+## 2. Adım — Yöntem B: `@DataSourceDefinition`
 
-Aynı işi Java kodunda, anotasyonla yapmak. `todo-app` ve `memo-app` bunu kullanır:
+Aynı işi Java kodunda, anotasyonla yapmak. `todo-app` ve `memo-app` projelerinde bu yaklaşım kullanır:
 
 ```java
 @DataSourceDefinition(
@@ -84,16 +84,16 @@ Sınıfın gövdesi boştur; tek görevi anotasyonu taşımaktır.
 
 | | `glassfish-resources.xml` | `@DataSourceDefinition` |
 | --- | --- | --- |
-| Taşınabilirlik | Sunucuya özgü | Standart Jakarta EE |
-| Değiştirmek | Yeniden derleme gerekmez | Yeniden derleme gerekir |
-| Havuz ayarları | Ayrıntılı kontrol | Sınırlı |
-| Uygun olduğu yer | Üretim, ortam başına farklı yapılandırma | Örnek, demo, tek ortam |
+| **Taşınabilirlik** | Sunucuya özgü | Standart Jakarta EE |
+| **Değiştirilebilirlik** | Yeniden derleme gerekmez | Yeniden derleme gerekir |
+| **Havuz ayarları** | Ayrıntılı kontrol | Sınırlı |
+| **Uygun olduğu yer** | Üretim *(production)*, ortam başına farklı yapılandırma | Örnek, demo, tek ortam |
 
-Her iki yöntemde de parolalar açık metin olarak durur. Bu bir öğrenme deposu için kabul edilebilir; gerçek bir sistemde değerler Vault benzeri bir dış kaynaktan gelmelidir. `Publisher` sınıfındaki `System.getenv()` kullanımı bu yönde atılmış küçük bir adımdır.
+Her iki yöntemde de parolalar açık metin olarak durur. Bu bir öğrenme deposu için kabul edilebilir ama gerçek bir sistemde değerler **Vault** benzeri güvenilir bir dış kaynaktan gelmelidir. `Publisher` sınıfındaki `System.getenv()` kullanımı bu yönde atılmış küçük bir adımdır. Zira environment değişkenleri ile parolaları dışarıdan sağlamak mümkündür. Bu değerler pekala CI/CD hatlarında güvenli alanlardan yetkili kişilerce sağlanabilir.
 
 ## Bu Depodaki Veri Kaynakları
 
-| Modül | Veritabanı | JNDI adı | Yöntem |
+| **Modül** | **Veritabanı** | **JNDI adı** | **Yöntem** |
 | --- | --- | --- | --- |
 | `todo-app` | PostgreSQL | `java:app/jdbc/todoDB` | Anotasyon |
 | `memo-app` | PostgreSQL | `java:app/jdbc/memoDB` | Anotasyon |
@@ -107,7 +107,7 @@ Konteynerler `docker-compose.yml` dosyasında tanımlıdır: `java-town-postgres
 
 ## Tuzaklar
 
-- **JNDI adı uyuşmazlığı.** `persistence.xml` içindeki ad ile kaynak tanımındaki ad birebir aynı olmalıdır; tek karakterlik fark deploy anında "kaynak bulunamadı" hatası üretir.
+- **JNDI adı uyuşmazlığı.** `persistence.xml` içindeki ad ile kaynak tanımındaki ad birebir aynı olmalıdır; tek karakterlik fark dahi deploy anında "kaynak bulunamadı" hatası üretir.
 - **`persistence.xml` dosyasının yanlış klasörde olması.** En sık yapılan hata, dosyayı `webapp/WEB-INF/` altına koymaktır.
 - **JDBC sürücüsünü WAR'a koymayı unutmak.** Bkz. [WAR Paketleme ve provided Scope](WAR-Paketleme-ve-provided-Scope).
 - **`java:app/` yerine `java:comp/` ya da `jdbc/` öneki kullanmak.** Kapsam önekleri farklı görünürlük anlamına gelir.

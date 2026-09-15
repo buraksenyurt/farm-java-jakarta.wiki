@@ -12,34 +12,34 @@
 
 `event-ticketing-service` modülünde üç tablo tek bir `@Transactional` ile korunuyordu. Peki tablolar üç **ayrı servise** ve üç **ayrı veritabanına** dağılırsa?
 
-Klasik transaction mekanizması burada işe yaramaz. Dağıtık transaction'ın kitabi çözümü 2PC *(Two-Phase Commit)*'tir; ancak kilit süreleri, koordinatör bağımlılığı ve modern veritabanlarındaki sınırlı destek nedeniyle pratikte tercih edilmez. Bu depoda da bilinçli olarak ele alınmamıştır.
+Klasik transaction mekanizması burada işe yaramaz. Dağıtık transaction'ın geleneksel çözümü 2PC *(Two-Phase Commit)* yaklaşımıdır ancak kilit süreleri, koordinatör bağımlılığı ve modern veritabanlarındaki sınırlı destek nedeniyle pratikte tercih edilmez. Bu depoda da bilinçli olarak ele alınmamıştır.
 
-SAGA'nın önerisi şudur: **tek büyük transaction yerine, her biri kendi içinde commit eden küçük adımlar; hata durumunda yapılanı geri alan telafi adımları.**
+SAGA'nın önerisi şudur: **tek büyük transaction yerine, her biri kendi içinde commit eden küçük adımlar; hata durumunda yapılanı geri alan telafi *(compensating)* adımları.**
 
 ## İki Yaklaşım
 
-| | Orchestration | Choreography |
+| | **Orchestration** | **Choreography** |
 | --- | --- | --- |
-| Koordinasyon | Merkezi orkestratör | Servisler birbirini olaylarla tetikler |
-| Akışı izlemek | Kolay — tek yerde | Zor — dağıtık |
-| Zayıflık | Tek hata noktası | İzlenebilirlik, Outbox ihtiyacı |
-| Altyapı | HTTP çağrıları yeter | Kafka/RabbitMQ gerekir |
-| Zorluk | Orta | Yüksek |
+| **Koordinasyon** | Merkezi orkestratör | Servisler birbirini olaylarla tetikler |
+| **Akışı izlemek** | Kolaydır çünkü tek yerde | Zordur zira dağıtık |
+| **Zayıflık** | Tek hata noktası | İzlenebilirlik, Outbox ihtiyacı |
+| **Altyapı** | HTTP çağrıları yeter | Kafka/RabbitMQ gerekir |
+| **Zorluk** | Orta | Yüksek |
 
-Üçüncü bir seçenek **TCC** *(Try-Confirm-Cancel)*'dir: her servis geçici rezervasyon, onay ve iptal olmak üzere üç uç nokta sunar. En sağlam, en pahalı yaklaşımdır.
+Diğer bir yaklaşım **TCC** *(Try-Confirm-Cancel)* yaklaşımıdır: her servis geçici rezervasyon, onay ve iptal olmak üzere üç uç nokta *(endpoint)* sunar. En sağlam ama en pahalı yaklaşımdır.
 
 Bu depo **Orchestration** yaklaşımını uygular.
 
 ## Servisler
 
-| Servis | Sorumluluk | Veritabanı | Port |
+| **Servis** | **Sorumluluk** | **Veritabanı** | **Port** |
 | --- | --- | --- | --- |
-| Event Service | Koltuk rezervasyonu + telafi *(serbest bırakma)* | PostgreSQL | 8081 |
-| Wallet Service | Bakiye düşme + telafi *(geri yükleme)* | MySQL | 8082 |
-| Booking Audit Service | Her denemeyi kaydeder | H2 | 8083 |
-| Orchestrator Service | Akışı yönetir | Yok | 8080 |
+| **Event Service** | Koltuk rezervasyonu + telafi *(serbest bırakma)* | PostgreSQL | 8081 |
+| **Wallet Service** | Bakiye düşme + telafi *(geri yükleme)* | MySQL | 8082 |
+| **Booking Audit Service** | Her denemeyi kaydeder | H2 | 8083 |
+| **Orchestrator Service** | Akışı yönetir | Yok | 8080 |
 
-Orkestratörün **veritabanı olmaması** dikkat çekicidir: durumu tutmaz, yalnızca akışı yürütür.
+Orkestratörün **veritabanı olmaması** dikkat çekicidir: durumu *(state)* tutmaz, yalnızca akışı yürütür.
 
 ## Akış
 
@@ -71,7 +71,7 @@ public class BookingSagaOrchestrator {
 }
 ```
 
-Asıl fikir `releaseSeats` çağrısındadır: bakiye düşürme başarısız olduğunda, **önceki adımın etkisi elle geri alınır**. Rollback yoktur; telafi vardır.
+Asıl fikir `releaseSeats` çağrısındadır: bakiye düşürme başarısız olduğunda, **önceki adımın etkisi elle geri alınır**. Rollback yoktur değil, telafi *(compensation)* çağrımı vardır.
 
 ## Servisler Arası Çağrı
 
@@ -92,7 +92,7 @@ public class EventServiceClient {
 
 JAX-RS Client API kullanılır. `Client` nesnesi pahalıdır; `@PostConstruct` ile bir kez oluşturulup `@PreDestroy` ile kapatılması bu yüzdendir.
 
-> **Yapılandırma notu:** Varsayılan URL'lerdeki context path'ler *(`event-service`, `wallet-service`, `booking-audit-service`)* ile modüllerin WAR adları *(`saga-event-service`, `saga-wallet-service`, `saga-audit-booking-service`)* farklıdır. Servisleri README'deki komutlarla deploy ediyorsanız `EVENT_SERVICE_URL`, `WALLET_SERVICE_URL` ve `AUDIT_SERVICE_URL` ortam değişkenlerini vermeniz gerekir.
+> **Yapılandırma notu:** Varsayılan URL'lerdeki context path'ler *(`event-service`, `wallet-service`, `booking-audit-service`)* ile modüllerin WAR adları *(`saga-event-service`, `saga-wallet-service`, `saga-audit-booking-service`)* farklıdır. Servisleri README'deki komutlarla deploy ediyorsanız `EVENT_SERVICE_URL`, `WALLET_SERVICE_URL` ve `AUDIT_SERVICE_URL` ortam değişkenlerini vermeniz gerekir. Lütfen kontrollü deneyin.
 
 ## Bu Örnekteki Bilinçli Sadeleştirmeler
 

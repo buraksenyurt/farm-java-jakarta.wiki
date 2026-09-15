@@ -1,4 +1,4 @@
-# WAR Paketleme ve provided Scope
+# WAR Paketleme ve Provided Scope
 
 > **Okuma:** ~4 dk · **İlgili modül:** `todo-app`, `event-ticketing-service`
 
@@ -33,23 +33,23 @@
 
 ### `provided` — derle, ama paketleme
 
-Maven'a "bu arayüzler derleme için gerekli, ancak çıktıya ekleme" demektir. Çünkü `@Entity`, `@Inject`, `@Path` gibi anotasyonların gerçeklemesini çalışma zamanında uygulama sunucusu sağlar: Weld, EclipseLink, Jersey...
+**Maven**'a "bu arayüzler derleme için gerekli, ancak çıktıya ekleme" der. Çünkü `@Entity`, `@Inject`, `@Path` gibi anotasyonların gerçeklemesini çalışma zamanında uygulama sunucusu sağlar: **Weld**, **EclipseLink**, **Jersey**...
 
-Sonuç: WAR dosyası yalnızca sizin iş mantığınızı taşır ve çok küçük kalır.
+**Sonuç:** WAR dosyası yalnızca sizin iş mantığınızı taşır ve çok küçük kalır.
 
 ### Varsayılan kapsam — paketle
 
-JDBC sürücüsü uygulamaya özgüdür. Sunucuda bulunmayabilir. `scope` verilmediğinde varsayılan `compile` geçerlidir ve sürücü `WEB-INF/lib/` altına kopyalanır. Uygulama, sunucuda sürücü kurulu olmasa bile çalışır.
+**JDBC** sürücüsü uygulamaya özgüdür. Sunucuda bulunmayabilir. `scope` verilmediğinde varsayılan `compile` seçeneği geçerlidir ve sürücü `WEB-INF/lib/` altına kopyalanır. Uygulama, sunucuda sürücü kurulu olmasa bile çalışır.
 
 ## Doğrulama
 
-Derleme sonrası WAR'ın içine bakabilirsiniz:
+Derleme sonrası oluşan WAR dosyasının içine bakabilirsiniz:
 
 ```bash
 unzip -l todo-app/target/todo-app.war | grep WEB-INF/lib
 ```
 
-Beklenen çıktı: yalnızca `postgresql-42.7.3.jar` ve onun geçişli bağımlılığı `checker-qual`. Jakarta API'lerinden eser yoktur.
+**Beklenen çıktı:** yalnızca `postgresql-42.7.3.jar` ve onun geçişli bağımlılığı `checker-qual`. Jakarta API'lerinden eser yoktur.
 
 `game-catalog-service` için aynı komut Flyway, Jackson ve MySQL sürücüsünü listeler — çünkü onlar da uygulamaya özgüdür.
 
@@ -72,7 +72,7 @@ todo-app.war
 
 ## Tuzaklar
 
-- **`provided` unutulursa** Jakarta API'leri WAR'a girer ve sunucunun kendi sınıflarıyla çakışır. Ortaya çıkan `ClassCastException` ya da `LinkageError` mesajları sebebi anlaşılmaz hatalardır.
+- **`provided` unutulursa** Jakarta API'leri WAR'a girer ve sunucunun kendi sınıflarıyla çakışır. Ortaya çıkan `ClassCastException` ya da `LinkageError` mesajları sebebin anlaşılmasını zorlaştırabilir.
 - **Sürücüyü `provided` yapmak**, sunucuda o sürücü tanımlı değilse `ClassNotFoundException` üretir.
 - **`finalName` ile artifactId karışıklığı.** WAR adı context path'i, dolayısıyla tüm URL'lerinizi belirler.
 
