@@ -10,14 +10,14 @@
 
 ## Problem
 
-CDI bean'leri tembeldir. `@ApplicationScoped` bir sınıf enjekte edilir ama hiçbir metodu çağrılmazsa nesne hiç oluşturulmaz, dolayısıyla `@PostConstruct` metodu da hiç çalışmaz.
+CDI bean'leri tembeldir *(Lazy initialization)*. `@ApplicationScoped` bir sınıf enjekte edilir ama hiçbir metodu çağrılmazsa nesne hiç oluşturulmaz ve dolayısıyla `@PostConstruct` metodu da hiç çalışmaz.
 
 Bu, çoğu zaman istenen davranıştır. Ancak iki durumda tam bir tuzağa dönüşür:
 
-- **Mesaj tüketicisi:** Kimse `Consumer` sınıfını enjekte etmez; onun işi dışarıdan gelen mesajları dinlemektir. Tembel kalırsa kuyruğa hiç bağlanmaz.
+- **Mesaj tüketicisi:** Kimse `Consumer` sınıfını enjekte etmez; onun işi dışarıdan gelen mesajları dinlemektir. Tembel kalırsa kuyruğa hiç bağlanamayabilir.
 - **Başlangıç görevi:** Veritabanı migration'ı, uygulama açılırken bir kez çalışmalıdır.
 
-Her iki durumda da hata almazsınız. Uygulama sorunsuz açılır ve hiçbir şey yapmaz. Teşhis edilmesi en zor hata türü budur.
+Her iki durumda da hata almazsınız. Uygulama sorunsuz açılır ve hiçbir şey yapmaz. Teşhis edilmesi en zor hata türlerindendir.
 
 ## Çözüm
 
@@ -26,7 +26,7 @@ Her iki durumda da hata almazsınız. Uygulama sorunsuz açılır ve hiçbir şe
 public class Consumer {
 
     // Container ApplicationScoped context'ini başlattığında (deploy anında)
-    // bu observer tetiklenir ve bean eager olarak oluşturulur.
+    // bu observer tetiklenir ve bean nesnesi hemen oluşturulur *(eager initialization)*
     public void onStartup(@Observes @Initialized(ApplicationScoped.class) Object init) {
     }
 
@@ -37,11 +37,11 @@ public class Consumer {
 }
 ```
 
-Metodun gövdesi **boştur** ve öyle olması yeterlidir. Amaç iş yapmak değil, CDI'ı bean'i oluşturmaya zorlamaktır. Nesne oluşturulduğu anda `@PostConstruct` da çalışır.
+Metodun gövdesi **boştur** ve öyle olması yeterlidir. Burada amaç iş yapmak değil, CDI'ı bean nesne örneğini oluşturmaya zorlamaktır. Nesne oluşturulduğu anda `@PostConstruct` anotasyonu ile işaretlenmiş metod da çalışır.
 
 ## İkinci Kullanım: Migration
 
-`game-catalog-service` aynı mekanizmayı farklı bir amaçla kullanır — burada metodun gövdesi dolu:
+`game-catalog-service` aynı mekanizmayı farklı bir amaçla kullanır — bu senaryo metod gövdesi doludur:
 
 ```java
 @ApplicationScoped
@@ -63,11 +63,11 @@ Uygulama her açıldığında bekleyen migration'lar uygulanır. Bkz. [Flyway il
 
 Container, `ApplicationScoped` context'ini başlattığında `@Initialized(ApplicationScoped.class)` qualifier'ı taşıyan bir olay fırlatır. Bu olay Jakarta EE'nin kendi yaşam döngüsü olaylarından biridir; siz fırlatmazsınız, yalnızca dinlersiniz.
 
-Karşılığı `@Destroyed(ApplicationScoped.class)` olup, uygulama kapanırken tetiklenir.
+Tam zıttı `@Destroyed(ApplicationScoped.class)` olup, uygulama kapanırken tetiklenir.
 
 ## Teşhis: Bean Çalışıyor mu?
 
-`@PostConstruct` metodunun ilk satırına bir log koyun ve deploy günlüğünde arayın:
+`@PostConstruct` metodunun ilk satırına bir log koyun ve deploy loglarında arayın:
 
 ```text
 RabbitMQ consumer başlatıldı, kuyruk: notification.figure.stock.arrived.q
@@ -80,8 +80,8 @@ Bu satırı göremiyorsanız bean hiç oluşmamıştır.
 
 - **Parametre tipini `Object` dışında bir şey yapmak.** Olayın taşıdığı yük tanımsızdır; `Object` kullanmak standart yaklaşımdır.
 - **Qualifier'ı unutmak.** `@Observes Object init` yazarsanız metot, sistemdeki *her* olayı dinler.
-- **Ağır işleri buraya koymak.** Bu metot deploy süresini doğrudan uzatır; istisna fırlatırsa deploy başarısız olur.
-- **Sıra beklemek.** Birden fazla eager bean varsa başlatılma sırası tanımsızdır; aralarında bağımlılık varsa `@Priority` gerekir.
+- **Ağır işleri buraya koymak.** Bu metot deploy süresini doğrudan uzatır; istisna *(exception)* fırlatırsa deploy başarısız olur.
+- **Sıra beklemek.** Birden fazla eager bean varsa başlatılma sırası tanımsızdır; aralarında bağımlılık varsa `@Priority` anotasyonu kullanmak gerekir.
 
 ## İlgili Sayfalar
 

@@ -10,12 +10,12 @@
 
 ## Dört Durum
 
-| Durum | Anlamı | Nasıl girilir |
+| **Durum** | **Anlamı** | **Nasıl girilir** |
 | --- | --- | --- |
-| **New / Transient** | Yeni `new` edilmiş, veritabanıyla ilgisi yok | `new Booking()` |
-| **Managed** | Persistence context izliyor | `persist()` ya da `find()` |
-| **Detached** | Bir zamanlar yönetiliyordu, artık değil | Transaction/context kapanınca |
-| **Removed** | Silinmek üzere işaretli | `remove()` |
+| **New / Transient** | Yeni oluşturulmuş anlamındadır, veritabanıyla ilgisi yoktur | `new Booking()` |
+| **Managed** | Persistence context tarafından izleniyor | `persist()` ya da `find()` |
+| **Detached** | Bir zamanlar yönetiliyordu, artık yönetilmiyor | Transaction/context kapanınca |
+| **Removed** | Silinmek üzere işaretlenmiş | `remove()` |
 
 Bu kartın tamamı, **managed** ile **detached** arasındaki farkın pratik sonucundan ibarettir.
 
@@ -28,7 +28,7 @@ Event event = eventRepository.findById(eventId);     // managed
 eventRepository.reserveSeats(event, seatCount);      // yalnızca setter çağrılıyor
 ```
 
-`reserveSeats` metodunun tamamı şudur:
+`reserveSeats` metodu aşağıdaki gibidir:
 
 ```java
 public void reserveSeats(Event event, int seatCount) {
@@ -39,13 +39,13 @@ public void reserveSeats(Event event, int seatCount) {
 }
 ```
 
-Hiçbir yerde `merge`, `update` ya da `save` yok. Yine de veritabanına `UPDATE` gider.
+Hiçbir yerde `merge`, `update` ya da `save` çağrısı yoktur. Yine de veritabanına bir `UPDATE` sorgusu ulaşır.
 
-Nedeni: `find` ile getirilen nesne **managed** durumdadır. Persistence context nesnenin ilk halinin bir kopyasını tutar ve commit anında ikisini karşılaştırır. Fark bulursa gerekli SQL'i kendisi üretir. Buna **dirty checking** denir.
+Bunun nedeni, `find` ile getirilen nesnenin **managed** durumda olmasıdır. Persistence context nesnenin ilk halinin bir kopyasını tutar ve commit anında ikisini karşılaştırır. Fark bulursa gerekli SQL'i kendisi üretir. Buna **dirty checking** denir.
 
-Aynı davranışı `JpaCustomerRepository.chargeWallet` metodunda da görürsünüz.
+Aynı davranışı `JpaCustomerRepository.chargeWallet` metodunda görebilirsiniz.
 
-## Neden Bazı Yerlerde `merge` Var?
+## Peki Neden Bazı Yerlerde `merge` Var?
 
 ```java
 public Optional<Game> update(Long id, Game game) {
@@ -56,20 +56,18 @@ public Optional<Game> update(Long id, Game game) {
 }
 ```
 
-Burada `game`, HTTP gövdesinden gelen ve JSON'dan üretilmiş bir nesnedir — persistence context onu hiç görmemiştir, yani **detached**'dır. `merge`, bu nesnenin durumunu yönetilen bir kopyaya aktarır.
+Burada `game`, HTTP gövdesinden gelen ve JSON'dan üretilmiş bir nesnedir — persistence context onu hiç görmemiştir, yani **detached** halindedir. `merge`, bu nesnenin durumunu yönetilen bir kopyaya aktarır.
 
 Kural basitçe şudur:
 
-- Nesne transaction içinde `find` ile geldiyse → setter yeter
+- Nesne bir transaction içinde `find` ile geldiyse → setter yeter
 - Nesne dışarıdan geldiyse → `merge` gerekir
 
 `merge` metodunun **verdiğiniz nesneyi değil, yeni bir yönetilen kopyayı** döndürdüğüne dikkat edin. Sonraki işlemlerde dönen nesneyi kullanmak gerekir.
 
 ## Transaction Sınırının Dışı
 
-Transaction bitince persistence context kapanır ve tüm nesneler detached olur. Detached bir nesne üzerinde yaptığınız değişiklikler **hiçbir yere yazılmaz** ve hata da almazsınız.
-
-Bu, katmanlar arasında entity taşıyan tasarımlarda en sık yaşanan kayıp veri kaynağıdır.
+**Transaction** tamamlanınca **persistence context** kapanır ve tüm nesneler **detached** durumuna geçer. **Detached** bir nesne üzerinde yaptığınız değişiklikler **hiçbir yere yazılmaz** ve hata da almazsınız.
 
 ## Yaşam Döngüsü Kancaları
 
@@ -86,9 +84,9 @@ public class Todo {
 }
 ```
 
-Oluşturulma tarihini iş kodunun ayarlaması gerekmez; JPA `persist` öncesinde bu metodu çağırır.
+Oluşturulma tarihinin business içerisinde ayarlaması gerekmez. JPA *(Java Persistence API)* `persist` öncesinde bu metodu çağırır.
 
-| Kanca | Ne zaman |
+| **Kanca Anotasyonu** *(Hook Annotation)*** | **Ne zaman** |
 | --- | --- |
 | `@PrePersist` / `@PostPersist` | `INSERT` öncesi / sonrası |
 | `@PreUpdate` / `@PostUpdate` | `UPDATE` öncesi / sonrası |
@@ -97,11 +95,11 @@ Oluşturulma tarihini iş kodunun ayarlaması gerekmez; JPA `persist` öncesinde
 
 ## Tuzaklar
 
-- **Detached nesnede setter çağırıp kaydedildiğini sanmak.** Sessiz veri kaybı.
+- **Detached nesnede setter çağırıp kaydedildiğini sanmak.** Sessiz veri kaybına neden olur.
 - **`merge` sonrası eski referansı kullanmaya devam etmek.** Yönetilen olan, dönen nesnedir.
-- **Yaşam döngüsü kancasında başka entity'lere dokunmak.** Davranış öngörülemez; kancalar basit kalmalıdır.
-- **Dirty checking maliyetini unutmak.** Çok sayıda yönetilen nesne, commit anında karşılaştırma maliyeti demektir. Toplu işlemlerde `clear()` ya da toplu sorgular düşünülmelidir.
-- **Enum'larda `EnumType.ORDINAL`.** `Game` sınıfında bilinçli olarak `STRING` kullanılmıştır; ordinal değerler enum'a yeni bir eleman eklendiğinde eski kayıtları sessizce yanlış türe işaret ettirir.
+- **Yaşam döngüsü kancasında başka entity'lere dokunmak.** Davranış öngörülemez. *(kancalar basit kalmalıdır)*
+- **Dirty checking maliyetini unutmak.** Yönetilen nesne sayısının fazla olması, commit anında bir karşılaştırma maliyeti oluşturur. Toplu işlemlerde `clear()` ya da toplu sorgular *(batch queries)* düşünülmelidir.
+- **Enum'larda `EnumType.ORDINAL`.** `Game` sınıfında bilinçli olarak `STRING` kullanılmıştır; sıralı değerler enum'a yeni bir eleman eklendiğinde eski kayıtların sessizce yanlış türe işaret etmesine neden olur.
 
 ## İlgili Sayfalar
 

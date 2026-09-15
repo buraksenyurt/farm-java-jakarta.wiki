@@ -10,9 +10,7 @@
 
 ## Problem
 
-Payara Micro logları yalnızca konsola ve dosyaya yazar. İki servisi iki ayrı terminalde çalıştırdığınızda, aralarındaki bir olay akışını takip etmek için iki pencere arasında gidip gelmeniz gerekir. Servis sayısı arttıkça bu yöntem tamamen çöker.
-
-Merkezi gözlemlenebilirlik *(observability)* bu sorunun cevabıdır.
+**Payara Micro** logları yalnızca terminale ve dosyaya yazar. İki servisi iki ayrı terminalde çalıştırdığınızda, aralarındaki bir olay akışını takip etmek için iki pencere arasında gidip gelmeniz gerekir. Servis sayısı arttıkça bu yöntem tamamen verimsiz bir hal alır. Üstesinden gelmek için merkezi gözlemlenebilirlik *(observability)* gerekir.
 
 ## Zincir
 
@@ -80,13 +78,13 @@ java -Djava.net.preferIPv4Stack=true -jar payara-micro-7.2026.5.jar \
     tls           off
 ```
 
-| Bölüm | Rol |
+| **Bölüm** | **Rol** |
 | --- | --- |
 | `[SERVICE]` | Genel ayarlar; `Flush` gönderim sıklığı |
 | `[INPUT]` | `tail` eklentisi, dosya sonuna eklenen satırları izler |
 | `[OUTPUT]` | `http` eklentisi ile OpenObserve'a gönderim |
 
-`Path` değerinin `*.log` olması bilinçlidir: her servis kendi log dosyasına yazar, Fluent Bit hepsini toplar. `Path_Key` sayesinde her kaydın hangi dosyadan geldiği de saklanır.
+`Path` değerinin `*.log` olması bilinçlidir: her servis kendi log dosyasına yazar ve **Fluent Bit** tümünü toplar. `Path_Key` sayesinde her kaydın hangi dosyadan geldiği de saklanır.
 
 `parsers.conf` minimaldir:
 
@@ -96,7 +94,7 @@ java -Djava.net.preferIPv4Stack=true -jar payara-micro-7.2026.5.jar \
     Format  json
 ```
 
-Konteyner tanımı `docker-compose.yml` içindedir ve host'taki log klasörünü salt okunur olarak bağlar:
+Konteyner tanımı `docker-compose.yml` içindedir ve host'taki log klasörünü salt okunur *(read-only)* olarak bağlar:
 
 ```yml
 fluent-bit:
@@ -126,23 +124,22 @@ java ... --port 8081 --nocluster \
 
 İki dosya yalnızca `FileHandler.pattern` satırında farklıdır.
 
-Yapılandırma değiştiğinde Fluent Bit konteynerini yeniden başlatmayı unutmayın:
-
 ```bash
+# Yapılandırma değiştiğinde Fluent Bit konteynerini yeniden başlatmak gerekir
 docker restart java-town-fluent-bit
 ```
 
 ## Sonuç
 
-OpenObserve arayüzünde `payara_logs` adında bir stream oluşur; arayüze `http://localhost:5080` adresinden erişilir. Artık iki servisin logları tek bir yerde, zaman sıralı ve sorgulanabilir durumdadır.
+**OpenObserve** arayüzünde `payara_logs` adında bir stream oluşur; arayüze `http://localhost:5080` adresinden erişilir. Artık iki servisin logları tek bir yerde, zaman sıralı ve sorgulanabilir durumdadır.
 
 ## Tuzaklar
 
-- **`--logproperties` vermeyi unutmak.** Payara varsayılan biçimde yazar, Fluent Bit JSON bekler, hiçbir kayıt ulaşmaz.
+- **`--logproperties` vermeyi unutmak.** Payara varsayılan biçimde yazar, **Fluent Bit** JSON içeriği bekler ve hiçbir kayıt ulaşmaz.
 - **Volume yolunu yanlış vermek.** Konteyner boş bir klasör izler ve sessizce hiçbir şey yapmaz.
-- **Yapılandırma sonrası konteyneri yeniden başlatmamak.** Fluent Bit eski ayarlarla çalışmaya devam eder.
+- **Yapılandırma sonrası konteyneri yeniden başlatmamak.** **Fluent Bit** eski ayarlarla çalışmaya devam eder.
 - **Tek log dosyasına iki servis yazdırmak.** Kayıtlar karışır, kaynak ayrımı kaybolur.
-- **Bu kurulumu evrensel sanmak.** Yollar ve ayarlar bu makineye özgüdür; tam Payara Server kurulumunda farklılık gösterir. Öğrenilmesi gereken şey yollar değil, üç halkalı zincirin mantığıdır.
+- **Bu kurulumu evrensel sanmak.** Path tanımlamaları ve diğer ayarlar o makineye özgüdür; tam Payara Server kurulumunda farklılık gösterir. Öğrenilmesi gereken şey yollar değil, üç halkalı zincirin mantığıdır.
 
 ## İlgili Sayfalar
 

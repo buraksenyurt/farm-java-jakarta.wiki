@@ -10,7 +10,7 @@
 
 ## Soru
 
-Bir mesaj işlenirken hata alırsanız ne olması gerekir? Üç kötü cevap ve bir iyi cevap vardır.
+Asenkron çalışan bir kuyruk sisteminde bir mesaj işlenirken hata alınırsa nasıl bir yol izlenir? Yani mesajın tekar ele alınması noktasında nasıl bir strateji ele alınır?
 
 | **Yaklaşım** | **Sonuç** |
 | --- | --- |
@@ -49,7 +49,7 @@ private void handleDelivery(Delivery delivery) {
 }
 ```
 
-### Bu depodaki en önemli tek satır
+### Depodaki örnekte yer alan `basicNack` kullanımı
 
 ```java
 channel.basicNack(deliveryTag, false, false);
@@ -57,9 +57,9 @@ channel.basicNack(deliveryTag, false, false);
 //                              └───────── multiple = false
 ```
 
-`requeue = true` verseydiniz mesaj aynı kuyruğa geri konurdu. Aynı hata tekrar oluşurdu. Mesaj tekrar geri konurdu. Sonsuz döngü — ve bu döngü CPU'yu, logları ve broker'ı meşgul ederken sisteminizde başka hiçbir şey çalışmaz.
+`requeue = true` verseydiniz mesaj aynı kuyruğa geri konur ve aynı hata tekrar oluşurdu. Sonsuz döngü oluşma ihtimali doğar ve bu döngü CPU'yu, logları ve broker'ı meşgul ederken sisteminizde başka bir şeyin çalışmasını engelleyebilirdi.
 
-`requeue = false` ile mesaj kuyruktan çıkar. Kuyruğun `x-dead-letter-exchange` argümanı tanımlı olduğu için de yok olmaz; DLX'e yönlendirilir.
+`requeue = false` ile mesaj kuyruktan çıkar. Kuyruğun `x-dead-letter-exchange` argümanı tanımlı olduğu için de yok olmaz DLX'e *(Dead Letter Exchange)* yönlendirilir.
 
 ## DLQ Topolojisi
 
@@ -77,36 +77,38 @@ channel.queueDeclare(QUEUE_NAME, true, false, false, queueArgs);
 notification.figure.stock.arrived.q ──nack──▶ figure.exchange.dlx ──▶ ...dlq
 ```
 
-DLX'in `fanout` olması bilinçlidir: ölü mesajların routing key'i ile uğraşmak istemezsiniz, hepsi tek yere gitsin yeter.
+DLX'in `fanout` olması bilinçli bir tercihtir: ölü mesajların routing key'i ile uğraşmak istemezsiniz, hepsi tek yere gitsin yeter.
 
-Bir mesaj üç durumda DLQ'ya düşer: `requeue = false` ile reddedilirse, TTL süresi dolarsa, ya da kuyruk uzunluk sınırına ulaşırsa.
+Bir mesaj üç durumda DLQ'ya düşer: `requeue = false` ile reddedilirse, TTL *(Time-To-Live)* süresi dolarsa ya da kuyruk uzunluk sınırına ulaşırsa.
 
-## QoS: Kaç Mesaj Aynı Anda?
+## QoS - Quality of Service: Kaç Mesaj Aynı Anda?
 
 ```java
 channel.basicQos(10);
 ```
 
-Broker'ın aynı anda kaç onaylanmamış mesaj göndereceğini sınırlar. Bu ayar olmasaydı broker, kuyrukta birikmiş tüm mesajları tek seferde pompalar; bellek baskısı oluşur ve birden fazla tüketici varsa yük dengesiz dağılır.
+Broker'ın aynı anda kaç `onaylanmamış` mesaj göndereceğini sınırlar. Bu ayar yapılmadığında broker, kuyrukta birikmiş tüm mesajları tek seferde pompalar. Bu da doğal olarak bellek baskısı oluşturur ve birden fazla tüketici varsa işlem yükünün dengesiz dağılmasına yol açar.
 
-## DLQ Dolduğunda Ne Yapılır?
+## DLQ *(Dead Letter Queue)* Dolduğunda Ne Yapılır?
 
 DLQ bir çöp kutusu değil, bir **inceleme kuyruğudur**. Pratikte:
 
-1. Mesajları inceleyin — veri mi bozuk, kod mu hatalı?
-2. Kod hatasıysa düzeltin ve mesajları ana kuyruğa geri taşıyın *(shovel eklentisi ya da elle publish)*.
+1. Mesajları inceleyin — veri mi bozuk yoksa kod mu hatalı tespit edin.
+2. Kod hatasıysa düzeltin ve mesajları ana kuyruğa geri taşıyın *(shovel eklentisi ya da manuel bir publish)*.
 3. Veri kalıcı olarak bozuksa kayıt altına alıp silin.
 
 DLQ'nun izlenmediği bir sistemde DLQ, yavaş çalışan bir veri kaybı mekanizmasıdır.
 
 ## Tuzaklar
 
-- **`autoAck = true` ile başlamak.** Kolaydır, ilk çökmede veri kaybettirir.
-- **`requeue = true`.** Sonsuz döngü. En pahalı hata.
-- **Yeniden deneme sayacı tutmamak.** Geçici hatalar *(ağ kesintisi)* için sınırlı yeniden deneme mantıklıdır; bunun için mesaj başlıklarında bir sayaç tutulur.
-- **`basicAck`'i `finally` bloğuna koymak.** Hata durumunda da onaylanır; mesaj kaybolur.
+- **`autoAck = true` ile başlamak.** Kolaydır ancak ilk çökmede veri kaybettirir.
+- **`requeue = true`.** Sonsuz döngüye sebeb olabilir ve mesajların sürekli olarak DLQ'ya düşmesine yol açabilir.
+- **Yeniden deneme sayacı tutmamak.** Geçici hatalar *(ağ kesintisi)* için sınırlı yeniden deneme mantıklıdır. Bunu sağlamak için mesaj başlıklarında bir sayaç tutulur.
+- **`basicAck`'i `finally` bloğuna koymak.** Hata durumunda da onaylanır ve mesaj kaybolur.
 - **DLQ'yu izlememek.** Kuyruk uzunluğu için alarm kurulmalıdır.
-- **`multiple = true` kullanmak.** O tag'e kadarki **tüm** mesajları onaylar; ne yaptığınızı bilmiyorsanız veri kaybettirir.
+- **`multiple = true` kullanmak.** O tag'e kadarki **tüm** mesajları onaylar. Ne yaptığınızı bilmiyorsanız veri kaybettirir.
+
+> Yine de autoAck, requeue ve multiple değerlerinin true olması gereken durumlar da olabilir. Hangi durumlarda hangi kombinasyonları kullanmak gerekir araştırın.
 
 ## İlgili Sayfalar
 
