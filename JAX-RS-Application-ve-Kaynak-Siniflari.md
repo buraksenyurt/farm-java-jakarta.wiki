@@ -1,4 +1,4 @@
-# JAX-RS Application ve Kaynak Sınıfları
+# JAX-RS Application ve Kaynak *(Resource)* Sınıfları
 
 > **Okuma:** ~4 dk · **İlgili modül:** `games-api`, `todo-app`, tüm servisler
 
@@ -22,7 +22,7 @@ Gövdesi boştur; varlığı yeterlidir. `web.xml` içinde servlet tanımı yapm
 
 `todo-app` bu değeri `api/v1` olarak vererek sürümlemeyi URL'e taşır — kalan modüller yalnızca `api` kullanır.
 
-## Kaynak Sınıfı
+## Örnek Resource Sınıfı
 
 ```java
 @Path("todo")
@@ -56,19 +56,19 @@ http://localhost:8080/todo-app/api/v1/todo/list
                     @ApplicationPath    └────── sınıf @Path
 ```
 
-Dört parça: **context path** (WAR adı) + `@ApplicationPath` + sınıf `@Path` + metot `@Path`. Bir uç noktayı bulamıyorsanız hatayı bu dört parçadan birinde arayın.
+Bir url genelde dört parçadan oluşur: **context path** *(WAR adı)* + `@ApplicationPath` + sınıf `@Path` + metot `@Path`. Bir uç noktayı *(endpoint)* bulamıyorsanız hatayı bu dört parçadan birinde arayın.
 
 ## Parametre Anotasyonları
 
-| Anotasyon | Nereden okur | Örnek |
+| **Anotasyon** | **Nereden okur** | **Örnek** |
 | --- | --- | --- |
 | `@PathParam` | URL şablonundan | `/todo/{id}` |
 | `@QueryParam` | Sorgu dizesinden | `/todo/status?id=2` |
 | `@HeaderParam` | HTTP başlığından | `Authorization` |
 | `@FormParam` | Form gövdesinden | `application/x-www-form-urlencoded` |
-| *(anotasyonsuz)* | İstek gövdesinden | JSON → nesne |
+| *(anotasyonsuz)* | İstek gövdesinden | JSON → nesne eşleşmesi |
 
-Anotasyonsuz tek parametre gövdedir. `createTodo(Todo todo)` metodunda JSON'dan `Todo` nesnesine dönüşümü JSON-B *(Jakarta JSON Binding)* yapar; ek bir kütüphane ya da yapılandırma gerekmez.
+Anotasyonsuz tek parametre gövdedir *(body)*. `createTodo(Todo todo)` metodunda JSON'dan `Todo` nesnesine dönüşümü JSON-B *(Jakarta JSON Binding)* yapar, ek bir kütüphane ya da yapılandırma gerekmez.
 
 ## Dönüş Tipi: Nesne mi, `Response` mu?
 
@@ -84,19 +84,19 @@ public Response createTodo(Todo todo) {
 
 Durum kodunu, başlıkları ya da boş gövdeyi kontrol etmeniz gerekiyorsa `Response` kullanın; aksi halde doğrudan nesne döndürmek daha okunabilirdir.
 
-`UriBuilder.fromResource` ile `Location` başlığının elle birleştirilmemesi önemlidir: yol değiştiğinde URL kendiliğinden doğru kalır.
+`UriBuilder.fromResource` ile `Location` başlığının elle `birleştirilmemesi` önemlidir: yol değiştiğinde URL kendiliğinden doğru kalır.
 
 ## Kapsam Notu
 
-Kaynak sınıfları `@RequestScoped` olarak işaretlenir *(bazı modüllerde anotasyon verilmemiştir; JAX-RS varsayılan olarak istek başına örnek üretir)*. `@ApplicationScoped` bir kaynak sınıfı, istek durumunu paylaşma riski taşır.
+Kaynak sınıfları `@RequestScoped` olarak işaretlenir *(bazı modüllerde anotasyon verilmemiştir; JAX-RS varsayılan olarak istek başına örnek üretir)*. `@ApplicationScoped` olarak işaretlenmiş bir **resource**, istek durumunu paylaşma riski taşır.
 
 ## Tuzaklar
 
-- **`@ApplicationPath` taşıyan sınıfı hiç oluşturmamak.** REST katmanı etkinleşmez ve tüm uç noktalar 404 döner.
-- **Baştaki eğik çizgi karışıklığı.** `@Path("todo")` ile `@Path("/todo")` aynı sonucu verir; tutarlı olmak okunabilirliği artırır.
+- **`@ApplicationPath` taşıyan sınıfı hiç oluşturmamak.** REST katmanı etkinleşmez ve tüm uç noktalar `HTTP 404 NotFound` hatası döner.
+- **Baştaki eğik çizgi karışıklığı.** `@Path("todo")` ile `@Path("/todo")` aynı sonucu verir ancak tutarlı olmak okunabilirliği artırır.
 - **Aynı yol + aynı HTTP metodu.** İki metot çakışırsa deploy anında belirsizlik hatası alırsınız.
-- **`@Consumes` / `@Produces` eksikliği.** İçerik tipi uyuşmazlığında `415 Unsupported Media Type` alırsınız ve neden anlaşılmaz.
-- **WAR adının uzunluğu.** `inventory-events-service-1.0-SNAPSHOT` gibi bir context path tüm URL'lerinizde yer alır.
+- **`@Consumes` / `@Produces` eksikliği.** İçerik tipi uyuşmazlığında `HTTP 415 Unsupported Media Type` alırsınız ve neden olduğu anlaşılmaz.
+- **WAR adının uzunluğu.** `inventory-events-service-1.0-SNAPSHOT` gibi bir context path tüm URL'lerinizde yer alır. Doğrudan okunabilirliği azaltır ve uzun URL'ler oluşturur; mümkünse kısa ve anlamlı bir isim tercih edin.
 
 ## İlgili Sayfalar
 

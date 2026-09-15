@@ -12,12 +12,12 @@
 
 ```text
         api  ──────▶  application  ──────▶  domain
-                                              ▲
-                                              │
-                                        persistence
+                                               ▲
+                                               │
+                                           persistence
 ```
 
-| Katman | Sorumluluk | `game-catalog-service` | `arch-guard-lab` |
+| **Katman *(Layer)*** | **Sorumluluk** | `game-catalog-service` | `arch-guard-lab` |
 | --- | --- | --- | --- |
 | `api` / `resource` | HTTP, serileştirme | `GameResource` | `BookResource` |
 | `application` / `service` | İş kuralları, orkestrasyon | `GameService` | `LoanService` |
@@ -34,9 +34,9 @@
 
 Bu, ilk bakışta şemayı bozuyor gibi görünür. `JpaBookRepository`, `domain` içindeki `BookRepository` arayüzünü implemente eder — yani dışarıdaki katman içerideki soyutlamaya bağımlıdır.
 
-Buna **Dependency Inversion Principle** denir. Arayüz *(port)* domain'e aittir; implementasyon *(adapter)* dışarıdadır. Sonuç: domain, veritabanının varlığından bile habersiz kalır.
+Bu **Dependency Inversion Principle** olarak adlandırılır ve SOLID ilkelerinden birisidir. Arayüz *(port)* domain'e aittir; implementasyon *(adapter)* dışarıdadır. Sonuç olarak domain, veritabanının varlığından bile habersizdir ki bu onun bağımsızlığını korur.
 
-## Repository Deseni Uygulamada
+## Uygulamada Repository Deseni
 
 `game-catalog-service` bu ayrımın değerini iki implementasyonla gösterir:
 
@@ -49,12 +49,12 @@ public interface GameRepository {
 }
 ```
 
-| Implementasyon | Ne yapar |
+| **Implementasyon** | **Ne yapar?** |
 | --- | --- |
 | `InMemoryGameRepository` | Bellekteki koleksiyon — ilk aşama |
 | `JpaGameRepository` | MySQL üzerinde JPA — ikinci aşama |
 
-Bellek içi implementasyondan JPA'ya geçişte `GameService` sınıfında **tek satır** değişmedi. Bağımlılık arayüzedir; hangi implementasyonun enjekte edileceğini CDI çözer. Birden fazla aday olduğunda seçim için bkz. [CDI Qualifier](CDI-Qualifier).
+Bellek içi implementasyondan JPA'ya geçişte `GameService` sınıfında **tek satır** değişmedi. Bağımlılık arayüzedir *(interface)*; hangi implementasyonun enjekte edileceğini CDI *(Contexts and Dependency Injection)* çözer. Birden fazla aday olduğunda seçim için bkz. [CDI Qualifier](CDI-Qualifier).
 
 ## İsimlendirme: Neden `Impl` Yok?
 
@@ -64,14 +64,14 @@ Bellek içi implementasyondan JPA'ya geçişte `GameService` sınıfında **tek 
 noClasses().should().haveSimpleNameEndingWith("Impl")
 ```
 
-Gerekçe: `BookRepositoryImpl` adı hiçbir bilgi taşımaz. `JpaBookRepository` ise implementasyonun **nasıl** çalıştığını söyler — ve yarın bir `InMemoryBookRepository` eklendiğinde iki ad yan yana anlamlı durur.
+**Gerekçe:** `BookRepositoryImpl` adı hiçbir bilgi taşımaz. `JpaBookRepository` ise implementasyonun **nasıl** çalıştığını söyler — ve yarın bir `InMemoryBookRepository` eklendiğinde iki ad yan yana anlamlı durur.
 
 ## İki Model mi, Tek Model mi?
 
 `arch-guard-lab` bilinçli olarak iki ayrı sınıf tutar:
 
-- `domain.Book` — düz Java, `new` ile üretilir, hiçbir framework anotasyonu yok
-- `persistence.BookEntity` — JPA anotasyonlarıyla donatılmış
+- `domain.Book` — düz Java sınıfı, `new` ile üretilir, hiçbir framework anotasyonu içermez
+- `persistence.BookEntity` — JPA anotasyonlarıyla donatılmıştır
 
 Maliyeti, persistence katmanında açıkça yazılan eşleme kodudur. Kazancı ADR-0002'de şöyle kayıtlıdır: domain sınıfı bir JPA entity'si olduğu anda, bir iş kuralını test etmek `EntityManager` gerektirir, o da persistence unit gerektirir, o da veritabanı gerektirir. Bir milisaniyede doğrulanabilecek kural için container ayağa kaldırmak gerekir.
 
@@ -81,7 +81,7 @@ Maliyeti, persistence katmanında açıkça yazılan eşleme kodudur. Kazancı A
 
 - **Anemik domain.** Tüm mantık servise taşınır, domain sınıfları yalnızca getter/setter kalır. `Book.borrow(today)` metodunun domain içinde olması bilinçli bir tercihtir.
 - **Repository'den entity yerine DTO döndürmek.** Katman sorumluluğunu bulandırır; dönüşüm `api` katmanının işidir *(`BookView.from(...)`)*.
-- **`api` katmanından repository'ye kısayol.** "Sadece bu seferlik" diye başlar; ArchUnit testi bunu derlemede yakalar.
+- **`api` katmanından repository'ye kısayol.** "Sadece bu seferlik" diye başlar; **ArchUnit** testi bunu derlemede yakalar.
 - **Katman sayısını artırmak.** Her katman bir maliyettir; üç katman çoğu iş için yeterlidir.
 
 ## İlgili Sayfalar

@@ -17,18 +17,18 @@ Publisher ──▶ figure.exchange ──[figure.stock.arrived]──▶ notifi
                   (topic)                                    (durable)
 ```
 
-Bu dolaylılık önemlidir: üretici, kimin dinlediğini bilmez. Yarın üç dinleyici daha eklendiğinde üretici kodunda tek satır değişmez.
+Bu akışta üretici *(producer)*, kimin dinlediğini bilmez. Avantajı; sisteme sonradan üç dinleyici *(consumer)* daha eklendiğinde üretici kodunda tek satır değiştirmeye gerek kalmaz.
 
 ## Exchange Türleri
 
-| Tür | Yönlendirme kuralı | Kullanım |
+| **Tür** | **Yönlendirme kuralı** | **Kullanım** |
 | --- | --- | --- |
 | `direct` | Routing key birebir eşleşir | Hedefi belli mesajlar |
 | `topic` | Desen eşleşmesi: `figure.#`, `*.stock.*` | Bu depoda kullanılan tür |
-| `fanout` | Key'e bakmaz, tüm bağlı kuyruklara kopyalar | Yayın; DLX burada kullanılıyor |
+| `fanout` | Key değerine bakmaz, tüm bağlı kuyruklara kopyalar | Yayın; DLX *(Dead Letter Exchange)* burada kullanılıyor |
 | `headers` | Başlık niteliklerine bakar | Nadiren |
 
-`topic` seçimi geleceğe alan bırakır: bugün yalnızca `figure.stock.arrived` var, yarın `figure.stock.depleted` eklendiğinde `figure.#` deseniyle dinleyen bir kuyruk ikisini de alır.
+`topic` seçimi geleceğe alan bırakır: bugün yalnızca `figure.stock.arrived` var, yarın `figure.stock.depleted` eklendiğinde `figure.#` deseniyle dinleyen bir kuyruk ikisini de alabilir tabii burada iyi bir strateji belirlemek gerekir. Dinleyen kuyruğun yükü bir anda artabilir.
 
 ## Üretici Tarafı
 
@@ -63,13 +63,11 @@ public class Publisher {
 }
 ```
 
-Üç ayrıntı dikkat ister.
+Burada üç önemli ayrıntı vardır:
 
-**`synchronized` neden var?** Bean `@ApplicationScoped`'tır; tek bir `Channel` nesnesi tüm eşzamanlı isteklerce paylaşılır ve `Channel` thread-safe değildir. Serileştirme, doğru ama ölçeklenmeyen bir çözümdür; yüksek trafikte channel havuzu ya da istek başına kısa ömürlü channel tercih edilmelidir.
-
-**`@PostConstruct` / `@PreDestroy`.** Bağlantı bean ile birlikte doğar ve ölür. Kaynak sızıntısını önleyen şey `@PreDestroy` metodudur.
-
-**Ortam değişkenleri.** `RABBITMQ_HOST` varsayılanı `localhost`'tur; Docker ağı içinden çalışırken `rabbitmq` olmalıdır. Bu bilgilerin gerçek bir sistemde Vault benzeri bir kaynaktan gelmesi beklenir.
+- **`synchronized` neden var?** Bean `@ApplicationScoped` olarak tanımlanmıştır; tek bir `Channel` nesnesi tüm eşzamanlı istekler tarafından paylaşılır ve `Channel` nesnesi thread-safe değildir. Serileştirme, doğru ama ölçeklenmeyen bir çözümdür; yüksek trafikte channel havuzu ya da istek başına kısa ömürlü channel tercih edilmelidir.
+- **`@PostConstruct` / `@PreDestroy`.** Bağlantı bean ile birlikte doğar ve ölür. Kaynak sızıntısını önleyen şey `@PreDestroy` metodudur.
+- **Ortam değişkenleri.** `RABBITMQ_HOST` varsayılanı `localhost`'tur; Docker ağı içinden çalışırken `rabbitmq` olmalıdır. Bu bilgilerin gerçek bir sistemde **Vault** benzeri harici bir kaynaktan gelmesi beklenir.
 
 ## Tüketici Tarafında Topoloji
 
@@ -89,7 +87,7 @@ private void declareTopology() throws IOException {
 }
 ```
 
-Exchange'i hem üretici hem tüketici deklare eder. Bu bir tekrar değil, **idempotentlik** kullanımıdır: RabbitMQ, aynı parametrelerle yapılan tekrarlı deklarasyonları hata saymaz. Böylece hangi servisin önce başladığının önemi kalmaz.
+Exchange'i hem üretici hem tüketici tarafı tanımlar. Bu bir tekrar değil, **idempotentlik** kullanımıdır: **RabbitMQ**, aynı parametrelerle yapılan tekrarlı deklarasyonları hata saymaz. Böylece hangi servisin önce başladığının önemi kalmaz.
 
 Parametrelerin **farklı** olması durumu ise hatadır — aşağıdaki tuzaklara bakın.
 
@@ -100,7 +98,7 @@ channel.queueDeclare(QUEUE_NAME, durable, exclusive, autoDelete, arguments);
 //                                true,    false,     false,      queueArgs
 ```
 
-| Parametre | Değer | Anlamı |
+| **Parametre** | **Değer** | **Anlamı** |
 | --- | --- | --- |
 | `durable` | `true` | Broker yeniden başlasa da kuyruk kalır |
 | `exclusive` | `false` | Başka bağlantılar da kullanabilir |
@@ -118,7 +116,7 @@ Mesajları elle görmek için `figure.exchange` üzerine kendi hata ayıklama ku
 - **Farklı parametrelerle yeniden deklarasyon.** Var olan bir kuyruğu farklı `durable` ya da argüman değerleriyle deklare etmek `PRECONDITION_FAILED` hatası verir ve channel kapanır.
 - **Mesajı exchange yerine doğrudan kuyruğa göndermek.** Varsayılan exchange üzerinden çalışır ama tüm dolaylılık avantajını kaybedersiniz.
 - **Routing key ile binding key uyumsuzluğu.** Mesaj sessizce hiçbir yere gitmez. Kuyrukta `Ready = 0` görüp "işlendi" sanmak buradaki klasik yanılgıdır.
-- **Bağlantıyı her mesajda açıp kapatmak.** Pahalıdır; bağlantı uzun ömürlü, channel kısa ömürlü olmalıdır.
+- **Bağlantıyı her mesajda açıp kapatmak.** Pahalıdır; bağlantı uzun ömürlü, channel ise kısa ömürlü olmalıdır.
 
 ## İlgili Sayfalar
 

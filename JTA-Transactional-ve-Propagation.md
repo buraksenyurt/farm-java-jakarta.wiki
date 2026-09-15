@@ -30,11 +30,11 @@ public class TicketBookingService {
 
 Bu metot bir **Unit of Work** sınırıdır. Metot normal biterse container commit eder; unchecked bir istisna yukarı çıkarsa rollback eder. Üç tablo tek bir bütün gibi davranır.
 
-Repository sınıflarında `@Transactional` yoktur ve olmamalıdır. Onlar transaction **sınırı** değil, **katılımcısıdır**.
+> **Not:** Repository sınıflarında `@Transactional` yoktur ve olmamalıdır. Onlar transaction **sınırı** değil, **katılımcısıdır**.
 
 ## Propagation Türleri
 
-| Tür | Aktif transaction varsa | Yoksa |
+| **Tür** | **Aktif transaction varsa** | **Aktif transaction yoksa** |
 | --- | --- | --- |
 | `REQUIRED` *(varsayılan)* | Katılır | Yenisini başlatır |
 | `REQUIRES_NEW` | **Askıya alır**, yeni başlatır | Yenisini başlatır |
@@ -49,7 +49,7 @@ Pratikte ilk ikisi işinizi görür. Diğerleri, ne yaptığınızı tam olarak 
 
 Bir gereksinim, ana transaction'ın kaderinden **bağımsız** olmalıysa.
 
-`event-ticketing-service` her rezervasyon denemesini — başarısızlar dahil — kayıt altına alır. Bu kayıt ana transaction'ın içinde olsaydı, rollback onu da geri alır ve elde hiçbir iz kalmazdı.
+`event-ticketing-service` her rezervasyon denemesini — başarısızlar dahil — kayıt altına alır. Bu kayıt ana transaction'ın içinde olsaydı, rollback onu da geri alır ve elde hiçbir iz kalmazdı. Örnekte başarısız rezervasyon denemelerininde kayıt altına alınması amaçlandığından `REQUIRES_NEW` propagation kullanıldı.
 
 ```java
 @ApplicationScoped
@@ -69,7 +69,7 @@ public class BookingAttemptLogger {
 
 Container şunu yapar: mevcut transaction askıya alınır → yeni transaction başlar → `persist` commit edilir → askıdaki transaction'a geri dönülür. Ana transaction sonradan rollback olsa bile bu kayıt yerinde kalır.
 
-## Kanıt
+## Kanıt Arayın
 
 Yetersiz bakiyeyle bir rezervasyon deneyin:
 
@@ -106,7 +106,7 @@ Checked bir istisnada rollback istiyorsanız açıkça belirtmeniz gerekir:
 ## Tuzaklar
 
 - **Kendi kendini çağıran metot.** `@Transactional` bir interceptor ile çalışır ve interceptor proxy üzerindedir. Aynı sınıf içinden `this.logAttempt(...)` çağırmak proxy'yi atlar; **hiçbir transaction başlamaz** ve hata da almazsınız. Bu, listedeki en sinsi maddedir.
-- **`REQUIRES_NEW` bedeli.** Havuzdan ikinci bir bağlantı ister. Yoğun yükte darboğaz olur; iç içe kullanımlar kilitlenmeye kadar gidebilir.
+- **`REQUIRES_NEW` bedeli.** Havuzdan ikinci bir bağlantı ister. Yoğun yükte darboğaz *(bottleneck)* olur; iç içe kullanımlar kilitlenmeye kadar gidebilir.
 - **İstisnayı yutmak.** `catch` bloğunda istisnayı yakalayıp yeniden fırlatmazsanız container rollback gerekçesini göremez.
 - **`private`, `final` ya da `static` metotlara anotasyon koymak.** Proxy'lenemez, sessizce çalışmaz.
 - **Transaction içinde uzun süren dış çağrı.** HTTP çağrısı ya da mesaj gönderimi transaction'ı ve bağlantıyı gereksiz yere açık tutar.

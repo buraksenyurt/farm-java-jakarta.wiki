@@ -45,7 +45,7 @@ Bu ayrım bilinçlidir ve öğretim amacı taşır.
 | `maven-compiler-plugin`, `maven-war-plugin` sürümleri | WAR'a gömülen JDBC sürücüleri |
 | `groupId` (`com.lectures`) | `finalName`, yani WAR adı |
 
-Öğrenmek istediğimiz noktaları merkezîleştirmiyoruz — fark görünür kalmalı.
+Öğrenmek istediğimiz noktaları merkezileştirmiyoruz — fark görünür kalmalı.
 
 ## Alt Modül POM'u
 
@@ -91,7 +91,7 @@ mvn -f saga-orchestration/pom.xml clean package
 
 ## Tuzaklar
 
-- **`-pl` ile modül adı yerine dizin yolu vermek.** İki seviye derin modüllerde yol tam verilmelidir: `-pl inventory/inventory-events-service`.
+- **`-pl` ile modül adı yerine dizin yolu vermek.** İki seviye derinliğe inilen modüllerde yol tam verilmelidir: `-pl inventory/inventory-events-service`.
 - **Parent sürümünü güncellemeyi unutmak.** Kök sürüm değişirse tüm çocuk POM'lardaki `<parent><version>` da değişmelidir; aksi halde Maven parent'ı bulamaz.
 - **Kökten `mvn clean package` derken bir modülün patlaması** tüm derlemeyi durdurur. Hangi modülde kaldığını görmek için `-fae` *(fail at end)* kullanabilirsiniz.
 

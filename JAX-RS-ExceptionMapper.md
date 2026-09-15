@@ -22,7 +22,7 @@ try {
 
 ## Çözüm: İstisna Hiyerarşisi + Eşleyiciler
 
-`event-ticketing-service` istisnaları anlamlarına göre gruplar:
+`event-ticketing-service` örneğinde istisnalar anlamlarına göre gruplanmıştır.
 
 ```text
 BookingException (abstract, RuntimeException)
@@ -34,7 +34,7 @@ BookingException (abstract, RuntimeException)
     └── EventNotFoundException
 ```
 
-Her **ara sınıf** için tek bir eşleyici yazılır:
+Her **ara sınıf** için tek bir eşleyici *(Exception Mapper)* yazılır:
 
 ```java
 @Provider
@@ -51,7 +51,7 @@ public class BusinessConflictExceptionMapper implements ExceptionMapper<Business
 
 `ResourceNotFoundExceptionMapper` aynı biçimde `404` döner.
 
-Yeni bir iş kuralı istisnası eklendiğinde doğru ara sınıftan türetmek yeterlidir; HTTP katmanında tek satır değişmez. Kuralın adı da domain dilinde kalır.
+Yeni bir iş kuralı istisnası eklendiğinde doğru ara sınıftan türetmek yeterlidir; HTTP katmanında tek satır değişikliğe gerek olmaz. Kuralın adı da business domain içerisinde kalır.
 
 ## Son Savunma Hattı
 
@@ -69,7 +69,7 @@ public class GenericExceptionMapper implements ExceptionMapper<Throwable> {
 }
 ```
 
-İki iş birden yapar: yığın izini **sunucu tarafında loglar**, istemciye **hiçbir iç detay sızdırmadan** genel bir mesaj döner. Bu ayrım güvenlik açısından önemlidir — istisna metni tablo adı, SQL parçası ya da dosya yolu içerebilir.
+İki iş birden yapar: yığın izini *(stack trace)* **sunucu tarafında loglar**, istemciye **hiçbir iç detay sızdırmadan** genel bir mesaj döner. Bu ayrım güvenlik açısından önemlidir — istisna metninde tablo adı, SQL parçası, dosya yolu ve diğer hassas bilgiler yer almamalıdır.
 
 ## Eşleyici Seçimi: En Yakın Tip Kazanır
 
@@ -81,16 +81,16 @@ JAX-RS, fırlatılan istisna için **en özel** eşleyiciyi seçer. `Insufficien
 
 Bu yüzden `GenericExceptionMapper` diğerlerini gölgelemez.
 
-## Doğrulama Hataları
+## Doğrulama Hataları *(Validation Errors)*
 
-`game-catalog-service` bir eşleyici daha ekler: `ConstraintViolationExceptionMapper`. Bean Validation ihlallerini toplayıp `400 Bad Request` ile birlikte okunabilir bir liste döner. Ayrıntı için bkz. [Bean Validation](Bean-Validation).
+`game-catalog-service` bir eşleyici daha ekler: `ConstraintViolationExceptionMapper`. Bean Validation ihlallerini toplayıp `400 Bad Request` ile birlikte okunabilir bir liste olarak döner. Detaylı bilgi için bkz. [Bean Validation](Bean-Validation).
 
 ## Tuzaklar
 
-- **`@Provider` unutmak.** Sınıf taranmaz, eşleyici hiç devreye girmez ve istemci ham bir `500` görür.
-- **Kontrol edilen *(checked)* istisna kullanmak.** `@Transactional` varsayılan olarak yalnızca unchecked istisnalarda rollback eder; iş kuralı istisnalarının `RuntimeException` türevi olması bu yüzdendir.
+- **`@Provider` unutmak.** Sınıf taranmaz, eşleyici hiç devreye girmez ve istemci ham bir `HTTP 500 Internal Server Error` görür.
+- **Kontrol edilen *(checked)* istisna kullanmak.** `@Transactional` varsayılan olarak yalnızca unchecked istisnalarda rollback işlemini uygular; iş kuralı istisnalarının `RuntimeException` türevi olması bu yüzdendir.
 - **Eşleyici içinde yeni istisna fırlatmak.** Zincir kopar, sonuç öngörülemez olur.
-- **Yığın izini istemciye göndermek.** Hata ayıklamayı kolaylaştırır, güvenliği bozar.
+- **Yığın izini *(stack trace)* istemciye göndermek.** Hata ayıklamayı kolaylaştırır ama güvenlik zafiyeti doğurur.
 - **`WebApplicationException` ile karıştırmak.** O, durum kodunu doğrudan taşıyan bir istisnadır; eşleyici mekanizmasına gerek bırakmaz ama domain dilini HTTP'ye bağlar.
 
 ## İlgili Sayfalar

@@ -36,11 +36,11 @@ Metodun dönüş tipinin `void` olduğuna dikkat edin. Yanıt `return` ile deği
 3. İş, `managedExecutor` havuzundaki başka bir thread'de çalışır.
 4. İş bitince `resume()` çağrılır ve yanıt istemciye gider.
 
-Kazanç şudur: 200 eşzamanlı yavaş istek, 200 istek thread'ini işgal etmez.
+**Kazanç:** Eş zamanlı gelecek 100 istek için 100 thread işgal edilmez; istekler asenkron olarak işlenir ve thread havuzu verimli kullanılır.
 
 ## Neden `ManagedExecutorService`?
 
-Buradaki asıl öğretici nokta bu. Klasik bir `CompletableFuture.supplyAsync(...)` çağrısı işi JVM'in ortak `ForkJoinPool` havuzuna verir. O havuzdaki thread'ler **container tarafından yönetilmez** ve Jakarta EE bağlamını *(transaction, güvenlik, CDI context'leri)* taşımaz.
+Buradaki asıl öğretici nokta ManagedExecutorService kullanımıdır. Klasik bir `CompletableFuture.supplyAsync(...)` çağrısı işi JVM'in ortak `ForkJoinPool` havuzuna devreder. O havuzdaki thread'ler **container tarafından yönetilmez** ve Jakarta EE bağlamını *(transaction, güvenlik, CDI context'leri)* taşımaz.
 
 Bu depoda bunun somut sonucu, kaynak kodun yorumunda kayıtlıdır: ortak havuz kullanıldığında Weld tarafında proxy üretimiyle ilgili bir hata alınmıştır.
 
@@ -49,7 +49,7 @@ Bu depoda bunun somut sonucu, kaynak kodun yorumunda kayıtlıdır: ortak havuz 
 private ManagedExecutorService managedExecutor;
 ```
 
-`@Resource` ile talep edilen bu havuz Payara tarafından yönetilir, bağlamı taşır ve sunucunun kaynak kontrolüne tabidir. Jakarta EE içinde **kendi thread'inizi yaratmamanız** gereken durumun sebebi budur.
+`@Resource` ile talep edilen bu havuz **Payara** tarafından yönetilir, bağlamı *(context)* taşır ve sunucunun kaynak kontrolüne tabidir. Jakarta EE içinde **kendi thread'inizi yaratmamanız** gereken durumun sebebi budur.
 
 | | Ortak `ForkJoinPool` | `ManagedExecutorService` |
 | --- | --- | --- |
@@ -60,15 +60,14 @@ private ManagedExecutorService managedExecutor;
 
 ## Ne Zaman Kullanmalı?
 
-**Uygundur:** dış servis çağrıları, uzun süren raporlar, toplu işler, birden fazla kaynağın paralel toplanması.
-
-**Gereksizdir:** hızlı biten veritabanı sorguları. Yukarıdaki `getTodos()` örneği gerçek bir performans kazancı sağlamaz; mekanizmayı göstermek için oradadır. Ek karmaşıklığın bedeli, kazanç yoksa ödenmemelidir.
+- **Uygundur:** dış servis çağrıları, uzun süren raporlar, toplu işler, birden fazla kaynağın paralel toplanması.
+- **Gereksizdir:** hızlı biten veritabanı sorguları. Yukarıdaki `getTodos()` örneği gerçek bir performans kazancı sağlamaz; mekanizmayı göstermek için oradadır. Ek karmaşıklığın bedeli, ortada kazanç sağlanan bir durum yoksa ödenmemelidir.
 
 ## Tuzaklar
 
-- **`resume()` çağrısını hiç yapmamak.** İstek sonsuza kadar askıda kalır; istemci zaman aşımına uğrar.
+- **`resume()` çağrısını hiç yapmamak.** İstek sonsuza kadar askıda kalır; istemci zaman aşımına *(timeout)* uğrar.
 - **`exceptionally` bloğunu atlamak.** İş patlarsa `resume()` çağrılmaz ve yukarıdaki duruma düşersiniz.
-- **İki kez `resume()`.** İkincisi `IllegalStateException` fırlatır.
+- **İki kez `resume()`.** İkincisi `IllegalStateException` istisnasını fırlatır.
 - **Zaman aşımı belirtmemek.** `asyncResponse.setTimeout(...)` ile üst sınır koymak iyi bir alışkanlıktır.
 - **Asenkron thread'de transaction beklemek.** `@Transactional` bağlamı thread'e bağlıdır; işi asenkron havuza attığınızda aynı transaction'da olmazsınız.
 
